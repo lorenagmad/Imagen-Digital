@@ -773,6 +773,9 @@ const XA=(()=>{
   if(ID&&!ID.anon){ID.anon=anonCode();st.set(K_ID,ID)}
   const reg=()=>{const k='uca_reg_'+APP.id;let r=st.get(k,null);if(!r){r=uuid();st.set(k,r)}return r};
   const iri=(kind,id)=>`${BASE}/${APP.id}/${kind}/${encodeURIComponent(id)}`;
+  /* copia anónima al LRS de INDESS (xapi.js en la raíz del sitio); si no carga o falla, el juego sigue igual */
+  let LRSmod=null;const lrs=()=>LRSmod||(LRSmod=import(/\/(pixel-pimienta|graficas-toner|sin-filtro|formulas)\/(index\.html)?$/.test(location.pathname)?'../xapi.js':'./xapi.js').catch(()=>null));
+  function toLRS(s,verb,kind){try{lrs().then(m=>{if(m&&m.relay)m.relay(s,{verb,kind,app:APP.id})}).catch(()=>{})}catch(e){}}
   function log(verb,kind,id,name,result,ext){if(!ID)return;const L=st.get(K_LOG,[]);
     if(verb==='suspended'&&L.length&&L[L.length-1].verb.id.endsWith('/suspended')&&L[L.length-1].context.platform===APP.name)return;
     const s={id:uuid(),actor:{objectType:'Agent',name:ID.name,mbox:'mailto:'+ID.email},verb:{id:'http://adlnet.gov/expapi/verbs/'+verb,display:{'es-ES':VERB[verb]||verb}},
@@ -780,7 +783,7 @@ const XA=(()=>{
       timestamp:new Date().toISOString(),
       context:{registration:reg(),platform:APP.name,language:'es-ES',contextActivities:{grouping:[{objectType:'Activity',id:`${BASE}/${APP.id}`}]},
         extensions:Object.assign({[BASE+'/ext/codigo-anonimo']:ID.anon,[BASE+'/ext/app']:APP.name},ext||{})}};
-    if(result)s.result=result;L.push(s);st.set(K_LOG,L)}
+    if(result)s.result=result;L.push(s);st.set(K_LOG,L);toLRS(s,verb,kind)}
   const dur=ms=>'PT'+(Math.max(0,ms)/1000).toFixed(1)+'S';
   /* ---- ventanas propias (no dependen del estilo de cada página) ---- */
   const css=`.xa-ov{position:fixed;inset:0;background:rgba(10,12,20,.7);display:grid;place-items:center;padding:12px;z-index:9999}
@@ -799,7 +802,7 @@ const XA=(()=>{
     const ov=modal(`<h2>Identifícate</h2><p>Antes de empezar, escribe tu nombre y tu correo de la UCA. Solo se pide una vez.</p>
       <label>Nombre y apellidos<input type="text" id="xa-n" autocomplete="name"></label>
       <label>Correo de la UCA<input type="email" id="xa-m" autocomplete="email" placeholder="nombre@alum.uca.es"></label>
-      <label class="xa-ck"><input type="checkbox" id="xa-ok"><span>Acepto que mis acciones (retos, respuestas, tiempos y uso de las herramientas) se guarden en un archivo junto a mi nombre y correo. Ese archivo lo entrego yo al profesorado (por correo o en la tarea del Campus Virtual) para analizar el aprendizaje. Mis datos identificativos no se publicarán: si los resultados se difunden, se usará solo un código anónimo.</span></label>
+      <label class="xa-ck"><input type="checkbox" id="xa-ok"><span>Acepto que mis acciones (retos, respuestas, tiempos y uso de las herramientas) se guarden en un archivo junto a mi nombre y correo. Ese archivo lo entrego yo al profesorado (por correo o en la tarea del Campus Virtual) para analizar el aprendizaje. Además, se envía una copia anónima (solo con mi código, sin nombre ni correo) al servidor de investigación de la UCA. Mis datos identificativos no se publicarán: si los resultados se difunden, se usará solo un código anónimo.</span></label>
       <p class="xa-err" id="xa-e"></p><div class="xa-row"><button class="xa-btn" id="xa-go">Entrar</button><button class="xa-btn sec" id="xa-no">Volver</button></div>`);
     setTimeout(()=>ov.querySelector('#xa-n').focus(),30);
     ov.querySelector('#xa-no').onclick=close;
